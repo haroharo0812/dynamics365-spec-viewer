@@ -220,6 +220,50 @@ public sealed class UpdateFeatureTests
     }
 
     [Fact]
+    public void 最新の取得結果は履歴の最新から読む()
+    {
+        // タスクスケジューラ経由だと latest.json の上書きが効かない環境があるため、
+        // 履歴（毎回新しい名前で書かれる）を優先して読めることを確かめる
+        var folder = Path.Combine(Path.GetTempPath(), "d365viewer-test-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var older = new SnapshotSet
+            {
+                ExtractorVersion = LearnFetcher.ExtractorVersion,
+                FetchedAt = new DateTimeOffset(2026, 9, 29, 10, 0, 0, TimeSpan.FromHours(9)),
+                Pages = [LearnFetcher.Enrich(Basis(1), LearnHtml)],
+            };
+            SnapshotStore.Save(older, folder);
+
+            var newer = new SnapshotSet
+            {
+                ExtractorVersion = LearnFetcher.ExtractorVersion,
+                FetchedAt = new DateTimeOffset(2026, 9, 29, 16, 0, 0, TimeSpan.FromHours(9)),
+                Pages = [LearnFetcher.Enrich(Basis(2), LearnHtml)],
+            };
+            SnapshotStore.Save(newer, folder);
+
+            // latest.json をわざと古い内容に戻しても、履歴の最新が返る
+            File.Copy(
+                SnapshotStore.HistoryFiles(folder)[1],
+                Path.Combine(folder, SnapshotStore.LatestFileName),
+                overwrite: true);
+
+            var read = SnapshotStore.LoadLatest(folder);
+            Assert.NotNull(read);
+            Assert.Equal(newer.FetchedAt, read.FetchedAt);
+            Assert.NotNull(read.Find("03", 2));
+        }
+        finally
+        {
+            if (Directory.Exists(folder))
+            {
+                Directory.Delete(folder, true);
+            }
+        }
+    }
+
+    [Fact]
     public void 壊れたスナップショットは無視される()
     {
         var folder = Path.Combine(Path.GetTempPath(), "d365viewer-test-" + Guid.NewGuid().ToString("N"));

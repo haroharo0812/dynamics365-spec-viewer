@@ -54,10 +54,21 @@ public static class SnapshotStore
     public const string LatestFileName = "latest.json";
 
     /// <summary>最新の取得結果を読む。存在しない・壊れている場合は null。</summary>
+    /// <remarks>
+    /// タスクスケジューラから実行した場合に既存ファイルの上書きが効かない環境があるため、
+    /// 可変の latest.json ではなく、毎回新しい名前で書かれる履歴の最新を優先して読む。
+    /// </remarks>
     public static SnapshotSet? LoadLatest(string? folder = null)
     {
-        var path = Path.Combine(folder ?? DefaultFolder, LatestFileName);
-        return Load(path);
+        foreach (var file in HistoryFiles(folder))
+        {
+            if (Load(file) is { } fromHistory)
+            {
+                return fromHistory;
+            }
+        }
+
+        return Load(Path.Combine(folder ?? DefaultFolder, LatestFileName));
     }
 
     /// <summary>指定したファイルを読む。</summary>
