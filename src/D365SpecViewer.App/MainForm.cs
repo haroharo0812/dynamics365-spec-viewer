@@ -23,6 +23,7 @@ internal sealed partial class MainForm : Form
     private TabPage _pageSources = null!;
     private TabPage _pageReview = null!;
     private TabPage _pageSearch = null!;
+    private TabPage _pageUpdates = null!;
 
     /// <summary>画面を生成する。</summary>
     /// <param name="initialFolder">起動引数で指定された成果物フォルダー。</param>
@@ -60,8 +61,9 @@ internal sealed partial class MainForm : Form
         _pageSources = BuildSourcesTab();
         _pageReview = BuildReviewTab();
         _pageSearch = BuildSearchTab();
+        _pageUpdates = BuildUpdatesTab();
 
-        _tabs.TabPages.AddRange([_pageHome, _pageSpec, _pageParameters, _pageSources, _pageReview, _pageSearch]);
+        _tabs.TabPages.AddRange([_pageHome, _pageSpec, _pageParameters, _pageSources, _pageReview, _pageSearch, _pageUpdates]);
 
         var status = new StatusStrip { SizingGrip = false, Font = new Font(UiHelper.UiFont, 9f) };
         _statusFolder = new ToolStripStatusLabel("未読み込み") { Spring = true, TextAlign = ContentAlignment.MiddleLeft };
@@ -95,11 +97,16 @@ internal sealed partial class MainForm : Form
                 UiHelper.OpenExternal(_workspace.RootPath, this);
             }
         });
+        var fetch = new ToolStripMenuItem("最新情報を取得(&U)", null, async (_, _) =>
+        {
+            _tabs.SelectedTab = _pageUpdates;
+            await FetchLatestAsync();
+        });
         var exit = new ToolStripMenuItem("終了(&X)", null, (_, _) => Close());
-        file.DropDownItems.AddRange([open, reload, openFolder, new ToolStripSeparator(), exit]);
+        file.DropDownItems.AddRange([open, reload, openFolder, new ToolStripSeparator(), fetch, new ToolStripSeparator(), exit]);
 
         var view = new ToolStripMenuItem("表示(&V)");
-        var names = new[] { "ホーム", "技術仕様書", "パラメータ", "出典", "要確認事項", "横断検索" };
+        var names = new[] { "ホーム", "技術仕様書", "パラメータ", "出典", "要確認事項", "横断検索", "最新情報の更新" };
         for (var i = 0; i < names.Length; i++)
         {
             var index = i;
@@ -205,6 +212,7 @@ internal sealed partial class MainForm : Form
             _settings.LastFolder = folder;
             _settings.Save();
 
+            RefreshUpdates();
             RefreshHome();
             RefreshSpec();
             RefreshParameters();
@@ -213,10 +221,7 @@ internal sealed partial class MainForm : Form
             RefreshSearch();
 
             _statusFolder.Text = $"読み込み元: {folder}";
-            _statusCounts.Text =
-                $"章 {_workspace.TechnicalSpecs.Sum(d => d.Sections.Count)} ／ " +
-                $"パラメータ {_workspace.Parameters.Count} ／ " +
-                $"出典 {_workspace.Sources.Count}";
+            ShowStatusCounts();
 
             if (_workspace.Warnings.Count > 0)
             {
@@ -246,8 +251,27 @@ internal sealed partial class MainForm : Form
         return stream is null ? null : new Icon(stream);
     }
 
+    /// <summary>ステータスバーに全体の件数を表示する。</summary>
+    private void ShowStatusCounts()
+    {
+        if (_workspace is null)
+        {
+            _statusCounts.Text = "";
+            return;
+        }
+
+        _statusCounts.Text =
+            $"章 {_workspace.TechnicalSpecs.Sum(d => d.Sections.Count)} ／ " +
+            $"パラメータ {_workspace.Parameters.Count} ／ " +
+            $"出典 {_workspace.Sources.Count}";
+    }
+
     /// <summary>上部に見出しと説明を置いた共通ヘッダーを作る。</summary>
     private static Panel CreateHeader(string title, string description, Color accent)
+        => CreateHeader(title, description, accent, out _);
+
+    /// <summary>説明文を後から差し替えられるヘッダーを作る。</summary>
+    private static Panel CreateHeader(string title, string description, Color accent, out Label descriptionLabel)
     {
         var panel = new Panel { Dock = DockStyle.Top, Height = 52, BackColor = Color.White, Padding = new Padding(10, 6, 10, 4) };
         var titleLabel = new Label
@@ -269,6 +293,7 @@ internal sealed partial class MainForm : Form
         var rule = new Panel { Dock = DockStyle.Bottom, Height = 2, BackColor = accent };
 
         panel.Controls.AddRange([titleLabel, descLabel, rule]);
+        descriptionLabel = descLabel;
         return panel;
     }
 }

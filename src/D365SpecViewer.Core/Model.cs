@@ -202,6 +202,9 @@ public sealed class SpecWorkspace
     /// <summary>読み込めなかったファイルの説明。</summary>
     public IReadOnlyList<string> Warnings { get; init; } = [];
 
+    /// <summary>調査基準日。技術仕様書の冒頭「〇年〇月〇日に取得して確認」から読み取る。</summary>
+    public DateTimeOffset? BaselineDate { get; init; }
+
     /// <summary>キーを指定して出典を引く。</summary>
     public SourceItem? FindSource(string documentKey, int no)
         => Sources.FirstOrDefault(s => s.DocumentKey == documentKey && s.No == no);

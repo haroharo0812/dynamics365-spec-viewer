@@ -74,6 +74,7 @@ public static partial class SpecWorkspaceLoader
             Parameters = parameters,
             Sources = sources,
             Warnings = warnings,
+            BaselineDate = ExtractBaselineDate(docs),
         };
     }
 
@@ -82,6 +83,30 @@ public static partial class SpecWorkspaceLoader
 
     [GeneratedRegex(@"\d+")]
     private static partial Regex NumberPattern();
+
+    [GeneratedRegex(@"(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日")]
+    private static partial Regex JapaneseDatePattern();
+
+    /// <summary>技術仕様書の冒頭から調査基準日を読み取る。</summary>
+    private static DateTimeOffset? ExtractBaselineDate(IEnumerable<SpecDocument> docs)
+    {
+        foreach (var doc in docs.Where(d => d.Kind == DocumentKind.TechnicalSpec))
+        {
+            var lead = SpecHtmlParser.ToPlainText(doc.Lead);
+            foreach (Match m in JapaneseDatePattern().Matches(lead))
+            {
+                if (int.TryParse(m.Groups[1].Value, out var y)
+                    && int.TryParse(m.Groups[2].Value, out var mo)
+                    && int.TryParse(m.Groups[3].Value, out var d)
+                    && y is >= 2000 and <= 2100 && mo is >= 1 and <= 12 && d is >= 1 and <= 31)
+                {
+                    return new DateTimeOffset(new DateTime(y, mo, d), TimeSpan.Zero);
+                }
+            }
+        }
+
+        return null;
+    }
 
     /// <summary>区分見出しを記号・名称・宣言項目数に分解する。</summary>
     public static (string Id, string Name, int Declared) ParseGroupTitle(string title)

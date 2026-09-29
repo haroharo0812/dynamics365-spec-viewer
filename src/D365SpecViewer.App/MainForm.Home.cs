@@ -11,6 +11,7 @@ internal sealed partial class MainForm
     private FlowLayoutPanel _homeStats = null!;
     private DataGridView _homeFiles = null!;
     private Panel _homeLead = null!;
+    private Label _homeSubtitle = null!;
 
     private TabPage BuildHomeTab()
     {
@@ -67,8 +68,9 @@ internal sealed partial class MainForm
 
         var header = CreateHeader(
             "Dynamics 365 調査結果ビューアー",
-            "調査基準日 2026年9月20日 ／ 成果物 HTML を直接読み込んで表示しています。数値は Microsoft の一次情報に基づく記載のみです。",
-            SpecColors.Main);
+            "成果物 HTML を直接読み込んで表示しています。数値は Microsoft の一次情報に基づく記載のみです。",
+            SpecColors.Main,
+            out _homeSubtitle);
 
         page.Controls.AddRange([split, _homeStats, header]);
         UiHelper.ApplySplitRatio(split, 0.52);
@@ -78,6 +80,7 @@ internal sealed partial class MainForm
     private void RefreshHome()
     {
         var ws = Workspace;
+        _homeSubtitle.Text = BuildHomeSubtitle(ws);
 
         _homeStats.Controls.Clear();
         var callouts = SearchService.CollectCallouts(ws);
@@ -106,6 +109,28 @@ internal sealed partial class MainForm
         }
 
         SpecRenderer.Render(_homeLead, leadBlocks, Math.Max(320, _homeLead.ClientSize.Width - 28));
+    }
+
+    /// <summary>調査基準日と最新情報の取得状況を 1 行にまとめる。</summary>
+    private string BuildHomeSubtitle(SpecWorkspace ws)
+    {
+        var baseline = ws.BaselineDate is { } b
+            ? $"調査基準日 {b:yyyy年M月d日}"
+            : "調査基準日 不明";
+
+        string fetched;
+        if (_updateFindings.Count == 0)
+        {
+            fetched = "最新情報の取得 未実行";
+        }
+        else
+        {
+            var at = _updateFindings[0].Current.FetchedAt.ToLocalTime();
+            var review = _updateFindings.Count(f => f.NeedsReview);
+            fetched = $"最新情報の取得 {at:yyyy年M月d日 HH:mm}（要確認 {review} 件）";
+        }
+
+        return $"{baseline} ／ {fetched} ／ 成果物 HTML を直接読み込んで表示しています。";
     }
 
     private IEnumerable<(string Path, string Type, string Description)> EnumerateDeliverables(SpecWorkspace ws)
