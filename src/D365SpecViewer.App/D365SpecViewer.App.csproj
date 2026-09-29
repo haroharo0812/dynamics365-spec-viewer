@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\D365SpecViewer.Core\D365SpecViewer.Core.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+
+    <!-- EXE に埋め込むアイコン（エクスプローラー・タスクバー用） -->
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <AssemblyTitle>Dynamics 365 調査結果ビューアー</AssemblyTitle>
+    <Product>Dynamics 365 調査結果ビューアー</Product>
+    <Version>1.0.0</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- フォーム側でも同じアイコンを使うため、リソースとしても埋め込む -->
+    <EmbeddedResource Include="app.ico" LogicalName="D365SpecViewer.App.app.ico" />
+  </ItemGroup>
+
+</Project>

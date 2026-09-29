@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/D365SpecViewer.App/D365SpecViewer.App.csproj" />
+    <Project Path="src/D365SpecViewer.Core/D365SpecViewer.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/D365SpecViewer.Tests/D365SpecViewer.Tests.csproj" />
+  </Folder>
+</Solution>
