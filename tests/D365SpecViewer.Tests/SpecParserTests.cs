@@ -49,8 +49,8 @@ public sealed class SpecParserTests
         var main = Ws.TechnicalSpecs.Single(d => d.Key == "01");
         var pp = Ws.TechnicalSpecs.Single(d => d.Key == "04");
 
-        Assert.Equal(54, CountTables(main));
-        Assert.Equal(36, CountTables(pp));
+        Assert.Equal(56, CountTables(main));
+        Assert.Equal(37, CountTables(pp));
 
         static int CountTables(SpecDocument d)
             => d.Sections.Sum(s => s.Blocks.OfType<TableBlock>().Count());
@@ -61,21 +61,21 @@ public sealed class SpecParserTests
     {
         var callouts = SearchService.CollectCallouts(Ws);
 
-        Assert.Equal(41, callouts.Count);
+        Assert.Equal(46, callouts.Count);
         Assert.All(callouts, c => Assert.NotEmpty(c.Callout.Blocks));
         Assert.Contains(callouts, c => c.Callout.Kind == CalloutKind.Danger);
         Assert.Contains(callouts, c => c.Callout.Kind == CalloutKind.Warn);
     }
 
     [Fact]
-    public void パラメータは本編438件とPP観点編290件()
+    public void パラメータは本編447件とPP観点編301件()
     {
         var main = Ws.Parameters.Where(p => p.DocumentKey == "02").ToList();
         var pp = Ws.Parameters.Where(p => p.DocumentKey == "05").ToList();
 
-        Assert.Equal(438, main.Count);
-        Assert.Equal(290, pp.Count);
-        Assert.Equal(728, Ws.Parameters.Count);
+        Assert.Equal(447, main.Count);
+        Assert.Equal(301, pp.Count);
+        Assert.Equal(748, Ws.Parameters.Count);
     }
 
     [Fact]
@@ -124,8 +124,8 @@ public sealed class SpecParserTests
     {
         var unconfirmed = Ws.Parameters.Where(p => p.IsUnconfirmed).ToList();
 
-        // HTML 上で span.unconfirmed を持つ行は 02 に 3 件、05 に 1 件（ほかはリード文中の凡例）
-        Assert.Equal(4, unconfirmed.Count);
+        // HTML 上で span.unconfirmed を持つ行は 02 に 3 件、05 に 2 件（ほかはリード文中の凡例）
+        Assert.Equal(5, unconfirmed.Count);
         Assert.All(unconfirmed, p =>
         {
             var text = p.Value + p.Note;
@@ -135,7 +135,7 @@ public sealed class SpecParserTests
         });
 
         Assert.Equal(
-            ["02/A-36", "02/C-7", "02/R-8", "05/G-13"],
+            ["02/A-36", "02/C-7", "02/R-8", "05/E-9", "05/G-13"],
             unconfirmed.Select(p => $"{p.DocumentKey}/{p.No}").Order());
     }
 

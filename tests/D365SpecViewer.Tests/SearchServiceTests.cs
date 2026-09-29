@@ -72,13 +72,13 @@ public sealed class SearchServiceTests
     }
 
     [Fact]
-    public void 注意喚起ボックスは重要19件と注意17件()
+    public void 注意喚起ボックスは重要20件と注意19件()
     {
         var danger = SearchService.CollectCallouts(Ws, CalloutKind.Danger);
         var warn = SearchService.CollectCallouts(Ws, CalloutKind.Warn);
 
-        Assert.Equal(19, danger.Count);
-        Assert.Equal(17, warn.Count);
+        Assert.Equal(20, danger.Count);
+        Assert.Equal(19, warn.Count);
 
         // 種別を指定しなければ補足も含めた全件を返す
         Assert.Equal(
@@ -97,12 +97,12 @@ public sealed class SearchServiceTests
     }
 
     [Fact]
-    public void 要確認事項の件数は未確認4件と注意喚起36件()
+    public void 要確認事項の件数は未確認5件と注意喚起39件()
     {
         var unconfirmed = Ws.Parameters.Where(p => p.IsUnconfirmed).ToList();
         var callouts = SearchService.CollectCallouts(Ws, CalloutKind.Danger, CalloutKind.Warn);
 
-        Assert.Equal(4, unconfirmed.Count);
-        Assert.Equal(36, callouts.Count);
+        Assert.Equal(5, unconfirmed.Count);
+        Assert.Equal(39, callouts.Count);
     }
 }

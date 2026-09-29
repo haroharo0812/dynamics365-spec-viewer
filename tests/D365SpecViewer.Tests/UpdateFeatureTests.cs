@@ -356,6 +356,6 @@ public sealed class UpdateFeatureTests
         var ws = SpecWorkspaceLoader.Load(TestPaths.SpecFolder);
 
         Assert.NotNull(ws.BaselineDate);
-        Assert.Equal(new DateTime(2026, 9, 20), ws.BaselineDate!.Value.Date);
+        Assert.Equal(new DateTime(2026, 9, 29), ws.BaselineDate!.Value.Date);
     }
 }
