@@ -34,6 +34,15 @@ internal sealed class AutoCheckDialog : Form
             ForeColor = SpecColors.SubText,
         };
 
+        _day = new ComboBox
+        {
+            DropDownStyle = ComboBoxStyle.DropDownList,
+            Location = new Point(250, 66),
+            Width = 100,
+        };
+        _day.Items.AddRange(["月曜", "火曜", "水曜", "木曜", "金曜", "土曜", "日曜"]);
+        _day.SelectedIndex = 0;
+
         _frequency = new ComboBox
         {
             DropDownStyle = ComboBoxStyle.DropDownList,
@@ -43,15 +52,6 @@ internal sealed class AutoCheckDialog : Form
         _frequency.Items.AddRange(["毎日", "毎週", "毎月 1 日"]);
         _frequency.SelectedIndex = 1;
         _frequency.SelectedIndexChanged += (_, _) => _day.Enabled = _frequency.SelectedIndex == 1;
-
-        _day = new ComboBox
-        {
-            DropDownStyle = ComboBoxStyle.DropDownList,
-            Location = new Point(250, 66),
-            Width = 100,
-        };
-        _day.Items.AddRange(["月曜", "火曜", "水曜", "木曜", "金曜", "土曜", "日曜"]);
-        _day.SelectedIndex = 0;
 
         _time = new DateTimePicker
         {

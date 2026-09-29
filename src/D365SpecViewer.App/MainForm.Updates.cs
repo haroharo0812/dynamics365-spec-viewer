@@ -86,6 +86,14 @@ internal sealed partial class MainForm
         var openReport = UiHelper.CreateButton("最新の報告書", 110);
         openReport.Click += (_, _) => OpenLatestReport();
 
+        var mail = UiHelper.CreateButton("メール通知...", 110);
+        mail.Click += (_, _) =>
+        {
+            using var dialog = new MailSettingsDialog();
+            dialog.ShowDialog(this);
+            RefreshAutoCheckStatus();
+        };
+
         var openScheduler = UiHelper.CreateButton("タスクスケジューラ", 130);
         openScheduler.Click += (_, _) =>
         {
@@ -112,7 +120,7 @@ internal sealed partial class MainForm
         autoBar.Controls.AddRange(
         [
             UiHelper.CreateLabel("定期実行", 9f, true, SpecColors.Heading),
-            _autoCheckRegister, _autoCheckRemove, openReport, openScheduler, _autoCheckStatus,
+            _autoCheckRegister, _autoCheckRemove, mail, openReport, openScheduler, _autoCheckStatus,
         ]);
 
         _updateGrid = UiHelper.CreateGrid();
@@ -179,9 +187,10 @@ internal sealed partial class MainForm
         _autoCheckRemove.Enabled = registered;
         _autoCheckRegister.Text = registered ? "予定を変更..." : "自動チェックを登録...";
 
-        _autoCheckStatus.Text = registered
-            ? $"　登録済み（{_settings.AutoCheckSchedule ?? "予定はタスクスケジューラで確認してください"}）"
-            : "　未登録（登録すると Windows のタスクスケジューラから定期的に確認します）";
+        var schedule = registered
+            ? $"登録済み（{_settings.AutoCheckSchedule ?? "予定はタスクスケジューラで確認"}）"
+            : "未登録";
+        _autoCheckStatus.Text = $"　{schedule}　／　{MailSettingsDialog.Describe()}";
         _autoCheckStatus.ForeColor = registered ? SpecColors.PowerPlatform : SpecColors.SubText;
     }
 

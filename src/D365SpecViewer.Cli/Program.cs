@@ -23,6 +23,16 @@ internal static class Program
 
         try
         {
+            if (options.MailSetup)
+            {
+                return MailConsole.Setup();
+            }
+
+            if (options.MailTest)
+            {
+                return MailConsole.Test();
+            }
+
             return await RunAsync(options);
         }
         catch (Exception ex)
@@ -90,6 +100,25 @@ internal static class Program
         {
             Console.WriteLine($"スナップショット: {result.SavedPath}");
             Console.WriteLine($"報告書          : {reportPath}");
+        }
+
+        if (!options.NoMail)
+        {
+            var mail = MailSettings.Load();
+            var (sent, message) = MailNotifier.Send(mail, result, reportPath);
+            if (sent || mail.IsComplete)
+            {
+                Log(options, $"メール通知: {message}");
+                if (!options.Quiet)
+                {
+                    Console.WriteLine($"メール通知    : {message}");
+                }
+
+                if (!sent && mail.ShouldSend(result.ReviewCount))
+                {
+                    Console.Error.WriteLine($"メール通知に失敗しました: {message}");
+                }
+            }
         }
 
         if (result.ReviewCount > 0 && options.OpenReport)
@@ -171,6 +200,9 @@ internal sealed class CommandOptions
           --timeout <分>      全体のタイムアウト（既定: 20）
           --open              要確認があれば報告書をブラウザーで開く
           --quiet             進捗と本文を出力しない（タスクスケジューラ向け）
+          --no-mail           メール通知を行わない
+          --mail-setup        メール通知の設定を対話式で行う（パスワードは資格情報マネージャーへ）
+          --mail-test         設定内容でテストメールを 1 通送る
           --help              この説明を表示
 
         終了コード: 0 = 要確認なし ／ 1 = 要確認あり ／ 2 = エラー
@@ -199,6 +231,15 @@ internal sealed class CommandOptions
 
     /// <summary>使い方を表示するか。</summary>
     public bool ShowHelp { get; private set; }
+
+    /// <summary>メール通知の設定を行うか。</summary>
+    public bool MailSetup { get; private set; }
+
+    /// <summary>テストメールを送るか。</summary>
+    public bool MailTest { get; private set; }
+
+    /// <summary>メール通知を行わないか。</summary>
+    public bool NoMail { get; private set; }
 
     /// <summary>引数を解釈する。</summary>
     public static CommandOptions Parse(string[] args)
@@ -231,6 +272,15 @@ internal sealed class CommandOptions
                     break;
                 case "--quiet" or "-q":
                     o.Quiet = true;
+                    break;
+                case "--mail-setup":
+                    o.MailSetup = true;
+                    break;
+                case "--mail-test":
+                    o.MailTest = true;
+                    break;
+                case "--no-mail":
+                    o.NoMail = true;
                     break;
                 case "--help" or "-h" or "/?":
                     o.ShowHelp = true;
