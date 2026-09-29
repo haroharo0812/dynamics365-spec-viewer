@@ -78,8 +78,9 @@ dotnet run --project src\D365SpecViewer.App
 更新チェックはコマンドラインからも実行でき、Windows のタスクスケジューラに登録して定期実行できます。
 
 ```
-tools\register-auto-check.cmd              毎週月曜 09:00 に登録
-tools\register-auto-check.cmd FRI 18:30    曜日と時刻を指定して登録
+tools\register-auto-check.cmd              毎日 09:00 に登録（既定）
+tools\register-auto-check.cmd DAILY 18:30  毎日 18:30 に登録
+tools\register-auto-check.cmd FRI 09:00    毎週金曜 09:00 に登録（MON..SUN）
 tools\unregister-auto-check.cmd            登録を解除
 tools\run-check-now.cmd                    今すぐ 1 回実行して報告書を開く
 ```
