@@ -2,7 +2,17 @@
 
   <ItemGroup>
     <ProjectReference Include="..\D365SpecViewer.Core\D365SpecViewer.Core.csproj" />
+    <!-- 定期実行用 CLI。参照はせず、ビルド順を揃えて出力を隣に置くためだけに指定する -->
+    <ProjectReference Include="..\D365SpecViewer.Cli\D365SpecViewer.Cli.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
+
+  <!-- 自動チェックの登録時に exe を見つけられるよう、CLI の出力を出力先の cli フォルダーへ複製する -->
+  <Target Name="CopyCliBesideApp" AfterTargets="Build">
+    <ItemGroup>
+      <CliOutput Include="..\D365SpecViewer.Cli\bin\$(Configuration)\net10.0\**\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(CliOutput)" DestinationFolder="$(OutDir)cli\%(RecursiveDir)" SkipUnchangedFiles="true" ContinueOnError="true" />
+  </Target>
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -15,7 +25,7 @@
     <ApplicationIcon>app.ico</ApplicationIcon>
     <AssemblyTitle>Dynamics 365 調査結果ビューアー</AssemblyTitle>
     <Product>Dynamics 365 調査結果ビューアー</Product>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
   </PropertyGroup>
 
   <ItemGroup>

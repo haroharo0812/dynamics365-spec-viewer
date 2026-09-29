@@ -8,6 +8,9 @@ internal sealed class AppSettings
     /// <summary>最後に読み込んだ成果物フォルダー。</summary>
     public string? LastFolder { get; set; }
 
+    /// <summary>自動チェックの予定（「毎週月曜 09:00」など）。未登録なら null。</summary>
+    public string? AutoCheckSchedule { get; set; }
+
     private static string SettingsPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
         "D365SpecViewer",

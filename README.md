@@ -73,6 +73,41 @@ dotnet run --project src\D365SpecViewer.App
 ダブルクリックでパラメータタブの該当行へ移動します。**「この公式ページが変わったので、
 どの記載を見直せばよいか」がそのまま辿れる**ようにしています。
 
+### 定期的に自動で確認する
+
+更新チェックはコマンドラインからも実行でき、Windows のタスクスケジューラに登録して定期実行できます。
+
+```
+tools\register-auto-check.cmd              毎週月曜 09:00 に登録
+tools\register-auto-check.cmd FRI 18:30    曜日と時刻を指定して登録
+tools\unregister-auto-check.cmd            登録を解除
+tools\run-check-now.cmd                    今すぐ 1 回実行して報告書を開く
+```
+
+アプリの［最新情報の更新］タブの「定期実行」からも、頻度（毎日／毎週／毎月 1 日）と時刻を選んで
+登録・解除できます。タスクは**サインインしているときに実行**され、管理者権限は不要です。
+
+コマンドライン本体は `d365speccheck`（`src/D365SpecViewer.Cli`）です。
+
+```
+d365speccheck [--folder <成果物フォルダー>] [--snapshots <保存先>] [--reports <出力先>]
+              [--parallel <数>] [--timeout <分>] [--open] [--quiet]
+```
+
+**終了コードで結果が分かります。** 0 = 要確認なし、1 = 要確認あり、2 = エラー。
+タスクスケジューラの「前回の実行結果」でそのまま確認できます。
+
+実行のたびに報告書が作られます。
+
+- `reports\report-yyyyMMdd-HHmmss.html` … その回の報告書（要確認の一覧＋全 69 件の状態）
+- `reports\report-yyyyMMdd-HHmmss.txt` … 同じ内容のテキスト版
+- `reports\latest-report.html` … 最新の報告書（後述の理由で更新されないことがあります）
+- `reports\check.log` … 1 行要約の履歴
+
+アプリの［最新の報告書］ボタンは、`latest-report.html` ではなく**時刻付きファイルのうち最も新しいもの**を開きます。
+この環境ではタスクスケジューラから実行したとき、**新しいファイルの作成はできるのに既存ファイルの上書き・削除が
+無言で効かない**（例外も出ない）ため、可変ファイルに依存しない作りにしています。
+
 ### 保存先
 
 `%APPDATA%\D365SpecViewer\learn-snapshots\`
@@ -91,8 +126,9 @@ dotnet run --project src\D365SpecViewer.App
 | プロジェクト | 対象 | 役割 |
 | --- | --- | --- |
 | `src/D365SpecViewer.Core` | net10.0 | HTML トークナイザー・パーサー、モデル、ワークスペース読み込み、検索、Learn 取得・スナップショット・差分判定 |
-| `src/D365SpecViewer.App` | net10.0-windows | WinForms 画面と RTF 描画 |
-| `tests/D365SpecViewer.Tests` | net10.0 | 実際の成果物 HTML に対する検証と、更新機能の検証（45 件） |
+| `src/D365SpecViewer.App` | net10.0-windows | WinForms 画面と RTF 描画、タスクスケジューラへの登録 |
+| `src/D365SpecViewer.Cli` | net10.0 | 定期実行用のコマンドライン `d365speccheck`（報告書の出力・終了コード） |
+| `tests/D365SpecViewer.Tests` | net10.0 | 実際の成果物 HTML に対する検証と、更新機能・報告書の検証（51 件） |
 
 外部パッケージは使っていません（HTML 解析・RTF 生成とも自作）。
 
@@ -113,7 +149,7 @@ dotnet test D365SpecViewer.slnx
 
 ## 画面キャプチャ
 
-`docs/screenshots/` に全 7 タブのキャプチャを置いています。
+`docs/screenshots/` に全 7 タブのキャプチャを置いています（`10_auto_check.png` は定期実行の登録状態）。
 
 ## 実装上の注意点
 

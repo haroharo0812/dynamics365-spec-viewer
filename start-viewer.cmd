@@ -15,7 +15,7 @@ if exist "%DBG%" (
   exit /b
 )
 
-echo ƒrƒ‹ƒh‚³‚ê‚Ä‚¢‚È‚¢‚½‚ßAdotnet build ‚ðŽÀs‚µ‚Ü‚·B
+echo ãƒ“ãƒ«ãƒ‰ã•ã‚Œã¦ã„ãªã„ãŸã‚ã€dotnet build ã‚’å®Ÿè¡Œã—ã¾ã™ã€‚
 dotnet build D365SpecViewer.slnx -c Debug
 if errorlevel 1 exit /b 1
 start "" "%DBG%" %*

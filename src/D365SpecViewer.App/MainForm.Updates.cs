@@ -20,7 +20,11 @@ internal sealed partial class MainForm
     private Panel _updateDetail = null!;
     private DataGridView _updateParamGrid = null!;
 
-    private List<UpdateFinding> _updateFindings = [];
+    private Label _autoCheckStatus = null!;
+    private Button _autoCheckRegister = null!;
+    private Button _autoCheckRemove = null!;
+
+    private IReadOnlyList<UpdateFinding> _updateFindings = [];
     private CancellationTokenSource? _updateCts;
 
     private TabPage BuildUpdatesTab()
@@ -72,6 +76,44 @@ internal sealed partial class MainForm
         ]);
 
         _updateProgress = new ProgressBar { Dock = DockStyle.Top, Height = 6, Visible = false, Style = ProgressBarStyle.Continuous };
+
+        _autoCheckRegister = UiHelper.CreateButton("自動チェックを登録...", 150);
+        _autoCheckRegister.Click += (_, _) => RegisterAutoCheck();
+
+        _autoCheckRemove = UiHelper.CreateButton("解除", 70);
+        _autoCheckRemove.Click += (_, _) => UnregisterAutoCheck();
+
+        var openReport = UiHelper.CreateButton("最新の報告書", 110);
+        openReport.Click += (_, _) => OpenLatestReport();
+
+        var openScheduler = UiHelper.CreateButton("タスクスケジューラ", 130);
+        openScheduler.Click += (_, _) =>
+        {
+            try
+            {
+                AutoCheckTask.OpenTaskScheduler();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, ex.Message, "タスクスケジューラ", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        };
+
+        _autoCheckStatus = UiHelper.CreateLabel("", 9f, false, SpecColors.SubText);
+
+        var autoBar = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            Height = 36,
+            FlowDirection = FlowDirection.LeftToRight,
+            WrapContents = false,
+            Padding = new Padding(4, 2, 0, 0),
+        };
+        autoBar.Controls.AddRange(
+        [
+            UiHelper.CreateLabel("定期実行", 9f, true, SpecColors.Heading),
+            _autoCheckRegister, _autoCheckRemove, openReport, openScheduler, _autoCheckStatus,
+        ]);
 
         _updateGrid = UiHelper.CreateGrid();
         _updateGrid.Columns.AddRange(
@@ -125,13 +167,131 @@ internal sealed partial class MainForm
             "出典に記載された Microsoft Learn 等のページを取得し直し、調査基準日より後の更新や前回取得時からの変化を洗い出します。取得結果は JSON で保存され、次回の比較に使われます。",
             SpecColors.PowerPlatform);
 
-        page.Controls.AddRange([split, _updateProgress, toolbar, header]);
+        page.Controls.AddRange([split, _updateProgress, autoBar, toolbar, header]);
         UiHelper.ApplySplitRatio(split, 0.5);
         return page;
     }
 
+    /// <summary>定期実行の登録状況を表示に反映する。</summary>
+    private void RefreshAutoCheckStatus()
+    {
+        var registered = AutoCheckTask.IsRegistered();
+        _autoCheckRemove.Enabled = registered;
+        _autoCheckRegister.Text = registered ? "予定を変更..." : "自動チェックを登録...";
+
+        _autoCheckStatus.Text = registered
+            ? $"　登録済み（{_settings.AutoCheckSchedule ?? "予定はタスクスケジューラで確認してください"}）"
+            : "　未登録（登録すると Windows のタスクスケジューラから定期的に確認します）";
+        _autoCheckStatus.ForeColor = registered ? SpecColors.PowerPlatform : SpecColors.SubText;
+    }
+
+    private void RegisterAutoCheck()
+    {
+        if (AutoCheckTask.FindCli() is null)
+        {
+            MessageBox.Show(
+                this,
+                "定期実行用の d365speccheck.exe が見つかりません。" + Environment.NewLine +
+                "ソリューションをビルドしてから登録してください。",
+                "自動チェックの登録",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Warning);
+            return;
+        }
+
+        using var dialog = new AutoCheckDialog();
+        if (dialog.ShowDialog(this) != DialogResult.OK)
+        {
+            return;
+        }
+
+        var (ok, message) = AutoCheckTask.Register(
+            dialog.Frequency, dialog.Day, dialog.Time, _workspace?.RootPath ?? "", dialog.OpenReport);
+
+        if (ok)
+        {
+            _settings.AutoCheckSchedule = dialog.Describe();
+            _settings.Save();
+        }
+
+        RefreshAutoCheckStatus();
+        MessageBox.Show(
+            this,
+            ok ? $"{dialog.Describe()} に更新チェックを実行します。{Environment.NewLine}{message}" : message,
+            "自動チェックの登録",
+            MessageBoxButtons.OK,
+            ok ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+    }
+
+    private void UnregisterAutoCheck()
+    {
+        if (MessageBox.Show(
+                this,
+                "自動チェックの登録を解除します。よろしいですか。",
+                "自動チェックの解除",
+                MessageBoxButtons.OKCancel,
+                MessageBoxIcon.Question) != DialogResult.OK)
+        {
+            return;
+        }
+
+        var (ok, message) = AutoCheckTask.Unregister();
+        if (ok)
+        {
+            _settings.AutoCheckSchedule = null;
+            _settings.Save();
+        }
+
+        RefreshAutoCheckStatus();
+        MessageBox.Show(this, message, "自動チェックの解除", MessageBoxButtons.OK,
+            ok ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+    }
+
+    private void OpenLatestReport()
+    {
+        var path = FindLatestReport();
+        if (path is null)
+        {
+            MessageBox.Show(
+                this,
+                "報告書がまだありません。［最新情報を取得］を実行するか、定期実行を登録してください。" + Environment.NewLine +
+                "（報告書は定期実行（d365speccheck）が作成します）",
+                "最新の報告書",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Information);
+            return;
+        }
+
+        UiHelper.OpenExternal(path, this);
+    }
+
+    /// <summary>報告書フォルダーから最も新しいものを探す。</summary>
+    private static string? FindLatestReport()
+    {
+        var dir = Path.Combine(SnapshotStore.DefaultFolder, "reports");
+        if (!Directory.Exists(dir))
+        {
+            return null;
+        }
+
+        // latest-report.html は環境によって更新に失敗しうるので、時刻付きの実ファイルを優先する
+        var newest = Directory.EnumerateFiles(dir, "report-*.html")
+            .OrderByDescending(f => f, StringComparer.Ordinal)
+            .FirstOrDefault();
+
+        if (newest is not null)
+        {
+            return newest;
+        }
+
+        var latest = Path.Combine(dir, "latest-report.html");
+        return File.Exists(latest) ? latest : null;
+    }
+
     private void RefreshUpdates()
     {
+        RefreshAutoCheckStatus();
+
         // 起動時は保存済みのスナップショットを読み、直前の履歴と比較して前回の結果を再現する
         var latest = SnapshotStore.LoadLatest();
         if (latest is null)
@@ -184,56 +344,30 @@ internal sealed partial class MainForm
         _updateProgress.Value = 0;
         Cursor = Cursors.AppStarting;
 
-        var pages = new List<PageSnapshot>();
-        var done = 0;
-
         try
         {
-            using var gate = new SemaphoreSlim(4);
-            var tasks = sources.Select(async source =>
+            // 画面とコマンドライン（d365speccheck）で同じ処理を使う
+            var progress = new Progress<(int Done, int Total)>(p =>
             {
-                await gate.WaitAsync(_updateCts.Token);
-                try
-                {
-                    return await LearnFetcher.FetchAsync(LearnClient, source, _updateCts.Token);
-                }
-                finally
-                {
-                    gate.Release();
-                    done++;
-                    _updateProgress.Value = Math.Min(done, _updateProgress.Maximum);
-                    _statusCounts.Text = $"最新情報を取得中 {done} / {sources.Count}";
-                }
+                _updateProgress.Value = Math.Min(p.Done, _updateProgress.Maximum);
+                _statusCounts.Text = $"最新情報を取得中 {p.Done} / {p.Total}";
             });
 
-            pages.AddRange(await Task.WhenAll(tasks));
+            var result = await UpdateRunner.RunAsync(
+                Workspace, LearnClient, parallelism: 4, progress: progress, token: _updateCts.Token);
 
-            var previous = SnapshotStore.LoadLatest();
-            var current = new SnapshotSet
-            {
-                ExtractorVersion = LearnFetcher.ExtractorVersion,
-                FetchedAt = DateTimeOffset.Now,
-                SpecFolder = Workspace.RootPath,
-                BaselineDate = Workspace.BaselineDate,
-                Pages = pages.OrderBy(p => p.DocumentKey, StringComparer.Ordinal).ThenBy(p => p.No).ToList(),
-            };
-
-            var saved = SnapshotStore.Save(current);
-            _updateFindings = UpdateComparer.Compare(current, previous, _workspace);
+            _updateFindings = result.Findings;
             ShowUpdateFindings();
             RefreshHome();
 
-            var review = _updateFindings.Count(f => f.NeedsReview);
-            var failed = _updateFindings.Count(f => f.Status == UpdateStatus.Failed);
-
             MessageBox.Show(
                 this,
-                $"{pages.Count} 件を取得しました。" + Environment.NewLine + Environment.NewLine +
-                $"要確認 {review} 件（うち取得失敗 {failed} 件）" + Environment.NewLine +
-                $"保存先: {saved}",
+                $"{result.Current.Pages.Count} 件を取得しました。" + Environment.NewLine + Environment.NewLine +
+                $"要確認 {result.ReviewCount} 件（うち取得失敗 {result.FailedCount} 件）" + Environment.NewLine +
+                $"保存先: {result.SavedPath}",
                 "最新情報の取得",
                 MessageBoxButtons.OK,
-                review == 0 ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+                result.ReviewCount == 0 ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
         }
         catch (OperationCanceledException)
         {
