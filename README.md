@@ -82,6 +82,7 @@ tools\register-auto-check.cmd              毎日 09:00 に登録（既定）
 tools\register-auto-check.cmd DAILY 18:30  毎日 18:30 に登録
 tools\register-auto-check.cmd FRI 09:00    毎週金曜 09:00 に登録（MON..SUN）
 tools\unregister-auto-check.cmd            登録を解除
+tools\set-mail-password.cmd                SMTP のパスワードを登録してテスト送信
 tools\run-check-now.cmd                    今すぐ 1 回実行して報告書を開く
 ```
 
@@ -115,9 +116,10 @@ d365speccheck [--folder <成果物フォルダー>] [--snapshots <保存先>] [-
 アプリの［最新情報の更新］タブ＞［メール通知...］か、コマンドラインの対話式ウィザードで行います。
 
 ```
-d365speccheck --mail-setup    サーバー・差出人・宛先などを設定
-d365speccheck --mail-test     設定内容でテストメールを 1 通送る
-d365speccheck --no-mail       この実行ではメールを送らない
+d365speccheck --mail-setup      サーバー・差出人・宛先などを設定
+d365speccheck --mail-password   パスワードだけを登録してそのままテスト送信
+d365speccheck --mail-test       設定内容でテストメールを 1 通送る
+d365speccheck --no-mail         この実行ではメールを送らない
 ```
 
 | 項目 | 内容 |

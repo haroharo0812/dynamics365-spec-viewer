@@ -28,6 +28,11 @@ internal static class Program
                 return MailConsole.Setup();
             }
 
+            if (options.MailPassword)
+            {
+                return MailConsole.SetPassword();
+            }
+
             if (options.MailTest)
             {
                 return MailConsole.Test();
@@ -202,6 +207,7 @@ internal sealed class CommandOptions
           --quiet             進捗と本文を出力しない（タスクスケジューラ向け）
           --no-mail           メール通知を行わない
           --mail-setup        メール通知の設定を対話式で行う（パスワードは資格情報マネージャーへ）
+          --mail-password     SMTP のパスワードだけを登録する（他の設定は変更しない）
           --mail-test         設定内容でテストメールを 1 通送る
           --help              この説明を表示
 
@@ -237,6 +243,9 @@ internal sealed class CommandOptions
 
     /// <summary>テストメールを送るか。</summary>
     public bool MailTest { get; private set; }
+
+    /// <summary>SMTP のパスワードだけを登録するか。</summary>
+    public bool MailPassword { get; private set; }
 
     /// <summary>メール通知を行わないか。</summary>
     public bool NoMail { get; private set; }
@@ -278,6 +287,9 @@ internal sealed class CommandOptions
                     break;
                 case "--mail-test":
                     o.MailTest = true;
+                    break;
+                case "--mail-password":
+                    o.MailPassword = true;
                     break;
                 case "--no-mail":
                     o.NoMail = true;

@@ -82,6 +82,56 @@ internal static class MailConsole
         return 0;
     }
 
+    /// <summary>SMTP のパスワードだけを登録する。</summary>
+    public static int SetPassword()
+    {
+        var settings = MailSettings.Load();
+        if (settings.Host.Length == 0)
+        {
+            Console.Error.WriteLine("メール通知が未設定です。先に d365speccheck --mail-setup を実行してください。");
+            return 2;
+        }
+
+        if (!OperatingSystem.IsWindows())
+        {
+            Console.Error.WriteLine("この OS では資格情報マネージャーを使えません。");
+            return 2;
+        }
+
+        Console.WriteLine($"サーバー  : {settings.Host}:{settings.Port}（STARTTLS {(settings.UseStartTls ? "あり" : "なし")}）");
+        Console.WriteLine($"ユーザー名: {(settings.UserName.Length > 0 ? settings.UserName : "（認証なし）")}");
+        Console.WriteLine($"保存先    : Windows 資格情報マネージャー {WindowsCredentialStore.SmtpTarget}");
+        Console.WriteLine();
+
+        if (settings.UserName.Length == 0)
+        {
+            Console.WriteLine("認証なしの設定のため、パスワードは不要です。");
+            return 0;
+        }
+
+        Console.WriteLine("パスワード（Gmail の場合はアプリ パスワード）を入力してください。画面には表示されません。");
+        Console.Write("パスワード: ");
+        var password = ReadSecret();
+        Console.WriteLine();
+
+        if (password.Length == 0)
+        {
+            Console.Error.WriteLine("入力がなかったため、何も変更していません。");
+            return 2;
+        }
+
+        if (!WindowsCredentialStore.Save(WindowsCredentialStore.SmtpTarget, settings.UserName, password))
+        {
+            Console.Error.WriteLine("資格情報の保存に失敗しました。");
+            return 2;
+        }
+
+        Console.WriteLine("保存しました。テスト送信します...");
+        var (sent, message) = MailNotifier.SendTest(settings);
+        Console.WriteLine(message);
+        return sent ? 0 : 2;
+    }
+
     /// <summary>テスト送信。</summary>
     public static int Test()
     {
