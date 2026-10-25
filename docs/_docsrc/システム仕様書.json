@@ -1,0 +1,1496 @@
+{
+ "system": "Dynamics 365 調査結果ビューアー",
+ "doc": "システム仕様書",
+ "subtitle": "Dynamics 365 の調査成果物 HTML 6 冊を読み込む閲覧アプリと、出典ページの更新チェック CLI の仕様",
+ "out": "../システム仕様書.pdf",
+ "cover": [
+  [
+   "版数",
+   "第 1.0 版"
+  ],
+  [
+   "発行日",
+   "2026-10-25"
+  ],
+  [
+   "対象",
+   "Dynamics 365 調査結果ビューアー 1.1.0 (D365SpecViewer.App) ／ 更新チェック CLI d365speccheck 1.0.0"
+  ],
+  [
+   "動作環境",
+   "Windows 10/11 (x64)・.NET 10 デスクトップランタイム"
+  ]
+ ],
+ "history": [
+  [
+   "第 1.0 版",
+   "2026-10-25",
+   "初版"
+  ]
+ ],
+ "chapters": [
+  {
+   "title": "システム概要",
+   "sections": [
+    {
+     "title": "目的",
+     "break": false,
+     "blocks": [
+      {
+       "p": "Dynamics 365 の調査成果物 (技術仕様書・パラメータシート・出典一覧表) を、元の HTML を唯一の情報源として閲覧・検索できるようにする。あわせて、出典の公式ページが調査基準日以降に更新されていないかを定期的に確かめ、見直すべき記載 (パラメータ) を特定できるようにする。"
+      }
+     ]
+    },
+    {
+     "title": "対象業務と利用者",
+     "break": false,
+     "blocks": [
+      {
+       "ul": [
+        "対象業務: 調査成果物の参照、設計前の要確認事項の確認、出典ページの更新監視と成果物の改訂判断。",
+        "利用者: 成果物の作成者・参照者 (Windows PC の一般ユーザー権限で使う。管理者権限は不要)。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "範囲",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "区分",
+         "内容"
+        ],
+        "widths": [
+         "30mm",
+         "150mm"
+        ],
+        "rows": [
+         [
+          "対象",
+          "HTML 6 冊の読み込み・表示・絞り込み・横断検索・CSV 出力、URL 疎通確認、出典ページの取得と差分判定、スナップショット保存、報告書出力、タスクスケジューラ登録、メール通知"
+         ],
+         [
+          "対象外",
+          "成果物 HTML の編集・書き戻し (読み取り専用)、Word・Excel の内容表示 (既定のアプリで開くだけ)、データベース、利用者認証、成果物の自動改訂"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "前提",
+     "break": false,
+     "blocks": [
+      {
+       "ul": [
+        "成果物フォルダーに 01_d365_technical_spec.html〜06_pp_sources.html があり、その HTML 構造 (header/section/h2/h3/table/div.note など) が想定どおりであること。",
+        "パラメータの出典番号は、本編 (01・02) は 03 の出典一覧表、PP観点編 (04・05) は 06 の出典一覧表の番号を指すこと。",
+        "更新チェックと URL 疎通確認・メール通知にはインターネット接続が必要 (プロキシ認証が要る環境は考慮していない)。"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "システム構成",
+   "sections": [
+    {
+     "title": "構成図",
+     "break": false,
+     "blocks": [
+      {
+       "diagram": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 760 360\" width=\"720\" font-family=\"Yu Gothic UI, Meiryo, sans-serif\" font-size=\"12\">\n<defs><marker id=\"a\" markerWidth=\"8\" markerHeight=\"8\" refX=\"7\" refY=\"4\" orient=\"auto\"><path d=\"M0,0 L8,4 L0,8 z\" fill=\"#52606d\"/></marker></defs>\n<rect x=\"10\" y=\"10\" width=\"740\" height=\"340\" fill=\"#f7f9fb\" stroke=\"#c9d1db\"/>\n<text x=\"20\" y=\"30\" fill=\"#52606d\">Windows PC</text>\n<rect x=\"30\" y=\"50\" width=\"200\" height=\"110\" rx=\"6\" fill=\"#e8eef7\" stroke=\"#6b84a8\"/>\n<text x=\"130\" y=\"72\" text-anchor=\"middle\" font-weight=\"bold\">D365SpecViewer.App</text>\n<text x=\"130\" y=\"90\" text-anchor=\"middle\">WinForms (net10.0-windows)</text>\n<text x=\"130\" y=\"108\" text-anchor=\"middle\">7 タブ・RTF 描画</text>\n<text x=\"130\" y=\"126\" text-anchor=\"middle\">自動チェック登録 (schtasks)</text>\n<text x=\"130\" y=\"144\" text-anchor=\"middle\">メール設定ダイアログ</text>\n<rect x=\"30\" y=\"200\" width=\"200\" height=\"80\" rx=\"6\" fill=\"#e8eef7\" stroke=\"#6b84a8\"/>\n<text x=\"130\" y=\"222\" text-anchor=\"middle\" font-weight=\"bold\">d365speccheck (CLI)</text>\n<text x=\"130\" y=\"240\" text-anchor=\"middle\">D365SpecViewer.Cli (net10.0)</text>\n<text x=\"130\" y=\"258\" text-anchor=\"middle\">報告書出力・終了コード</text>\n<rect x=\"290\" y=\"110\" width=\"200\" height=\"120\" rx=\"6\" fill=\"#e6f2ec\" stroke=\"#5b8f74\"/>\n<text x=\"390\" y=\"132\" text-anchor=\"middle\" font-weight=\"bold\">D365SpecViewer.Core</text>\n<text x=\"390\" y=\"150\" text-anchor=\"middle\">HTML トークナイザー・パーサー</text>\n<text x=\"390\" y=\"168\" text-anchor=\"middle\">検索・Learn 取得・比較</text>\n<text x=\"390\" y=\"186\" text-anchor=\"middle\">スナップショット・報告書</text>\n<text x=\"390\" y=\"204\" text-anchor=\"middle\">メール・資格情報</text>\n<line x1=\"230\" y1=\"120\" x2=\"290\" y2=\"150\" stroke=\"#52606d\" marker-end=\"url(#a)\"/>\n<line x1=\"230\" y1=\"240\" x2=\"290\" y2=\"200\" stroke=\"#52606d\" marker-end=\"url(#a)\"/>\n<rect x=\"550\" y=\"40\" width=\"185\" height=\"70\" rx=\"6\" fill=\"#fff\" stroke=\"#8a96a3\"/>\n<text x=\"642\" y=\"62\" text-anchor=\"middle\" font-weight=\"bold\">dynamics365-spec-sheets</text>\n<text x=\"642\" y=\"80\" text-anchor=\"middle\">HTML 6 冊 (読み取り専用)</text>\n<text x=\"642\" y=\"98\" text-anchor=\"middle\">docx / xlsx / index.html</text>\n<rect x=\"550\" y=\"130\" width=\"185\" height=\"80\" rx=\"6\" fill=\"#fff\" stroke=\"#8a96a3\"/>\n<text x=\"642\" y=\"152\" text-anchor=\"middle\" font-weight=\"bold\">%APPDATA%\\D365SpecViewer</text>\n<text x=\"642\" y=\"170\" text-anchor=\"middle\">settings.json / mail.json</text>\n<text x=\"642\" y=\"188\" text-anchor=\"middle\">learn-snapshots (JSON)</text>\n<text x=\"642\" y=\"204\" text-anchor=\"middle\">reports (HTML/TXT/log)</text>\n<rect x=\"550\" y=\"230\" width=\"185\" height=\"40\" rx=\"6\" fill=\"#fff\" stroke=\"#8a96a3\"/>\n<text x=\"642\" y=\"255\" text-anchor=\"middle\">資格情報マネージャー</text>\n<rect x=\"290\" y=\"270\" width=\"200\" height=\"60\" rx=\"6\" fill=\"#fff\" stroke=\"#8a96a3\"/>\n<text x=\"390\" y=\"292\" text-anchor=\"middle\">タスクスケジューラ</text>\n<text x=\"390\" y=\"310\" text-anchor=\"middle\">「D365SpecViewer 更新チェック」</text>\n<rect x=\"550\" y=\"285\" width=\"185\" height=\"50\" rx=\"6\" fill=\"#fdf6e3\" stroke=\"#b08a2e\"/>\n<text x=\"642\" y=\"306\" text-anchor=\"middle\">インターネット</text>\n<text x=\"642\" y=\"323\" text-anchor=\"middle\">Microsoft Learn 等 / SMTP</text>\n<line x1=\"490\" y1=\"140\" x2=\"550\" y2=\"80\" stroke=\"#52606d\" marker-end=\"url(#a)\"/>\n<line x1=\"490\" y1=\"170\" x2=\"550\" y2=\"170\" stroke=\"#52606d\" marker-end=\"url(#a)\"/>\n<line x1=\"490\" y1=\"200\" x2=\"550\" y2=\"250\" stroke=\"#52606d\" marker-end=\"url(#a)\"/>\n<line x1=\"490\" y1=\"220\" x2=\"550\" y2=\"300\" stroke=\"#52606d\" marker-end=\"url(#a)\"/>\n<line x1=\"130\" y1=\"160\" x2=\"130\" y2=\"200\" stroke=\"#52606d\" stroke-dasharray=\"4 3\"/>\n<line x1=\"230\" y1=\"270\" x2=\"290\" y2=\"295\" stroke=\"#52606d\" stroke-dasharray=\"4 3\"/>\n<text x=\"236\" y=\"300\" fill=\"#52606d\" font-size=\"11\">起動</text>\n<text x=\"136\" y=\"185\" fill=\"#52606d\" font-size=\"11\">登録 (schtasks)</text>\n</svg>",
+       "cap": "システム構成",
+       "desc": "画面 (App) と CLI は共通ライブラリ (Core) を使う。成果物フォルダーは読み取りのみ。設定・スナップショット・報告書は %APPDATA% 配下の JSON 等に保存し、パスワードは資格情報マネージャーに置く。インターネットへは取得とメール送信のときだけ接続する。"
+      }
+     ]
+    },
+    {
+     "title": "技術スタック",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "項目",
+         "内容"
+        ],
+        "widths": [
+         "40mm",
+         "140mm"
+        ],
+        "rows": [
+         [
+          "言語",
+          "C# (ImplicitUsings・Nullable 有効)"
+         ],
+         [
+          "フレームワーク",
+          ".NET 10 (App: net10.0-windows + Windows Forms、Core / CLI / テスト: net10.0)"
+         ],
+         [
+          "外部パッケージ",
+          "本体はなし (HTML 解析・RTF 生成・資格情報 P/Invoke とも自作)。テストのみ xUnit 2.9.3、xunit.runner.visualstudio 3.1.4、Microsoft.NET.Test.Sdk 17.14.1、coverlet.collector 6.0.4"
+         ],
+         [
+          "主な .NET API",
+          "HttpClient、System.Text.Json、System.Net.Mail.SmtpClient、SHA256、advapi32 (CredWrite/CredRead/CredDelete)、user32 SendMessage (本文の RichTextBox が受けたマウスホイールを親パネルへ転送)"
+         ],
+         [
+          "外部コマンド",
+          "schtasks.exe (タスク登録)、mmc.exe taskschd.msc"
+         ],
+         [
+          "版",
+          "App 1.1.0 (AssemblyTitle「Dynamics 365 調査結果ビューアー」)、CLI 1.0.0 (AssemblyName d365speccheck)"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "ソリューション・フォルダー構成",
+     "break": false,
+     "blocks": [
+      {
+       "code": "dynamics365-spec-viewer/\n├─ D365SpecViewer.slnx           ソリューション (src 3 + tests 1)\n├─ start-viewer.cmd              起動 (Release→Debug→ビルドの順)\n├─ src/\n│  ├─ D365SpecViewer.Core/       net10.0  解析・モデル・検索・取得・比較・報告書・メール\n│  ├─ D365SpecViewer.App/        net10.0-windows  WinForms 画面 (Rendering/ に描画)\n│  └─ D365SpecViewer.Cli/        net10.0  d365speccheck\n├─ tests/D365SpecViewer.Tests/   xUnit\n├─ tools/                        タスク登録・解除・パスワード登録・即時実行の .cmd\n└─ docs/screenshots/             画面キャプチャ"
+      },
+      {
+       "p": "App は Core を参照し、CLI プロジェクトは参照せずビルド順だけを揃える (ReferenceOutputAssembly=false)。App のビルド後に CLI の出力を出力先の cli フォルダーへ複製する (CopyCliBesideApp ターゲット)。アイコン app.ico は EXE に埋め込み (ApplicationIcon)、同じものを埋め込みリソース D365SpecViewer.App.app.ico としてフォームにも設定する。"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "機能仕様",
+   "sections": [
+    {
+     "title": "機能一覧",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "機能 ID",
+         "機能",
+         "画面 / 入口",
+         "主なクラス"
+        ],
+        "widths": [
+         "17mm",
+         "50mm",
+         "50mm",
+         "63mm"
+        ],
+        "rows": [
+         [
+          "F-01",
+          "成果物フォルダーの検出・読み込み",
+          "起動・Ctrl+O・F5",
+          "SpecWorkspaceLoader、SpecHtmlParser"
+         ],
+         [
+          "F-02",
+          "集計と成果物一覧",
+          "ホーム",
+          "MainForm.Home"
+         ],
+         [
+          "F-03",
+          "技術仕様書の表示",
+          "技術仕様書",
+          "MainForm.Spec、SpecRenderer、RtfBuilder"
+         ],
+         [
+          "F-04",
+          "パラメータの絞り込みと根拠出典",
+          "パラメータ",
+          "MainForm.Parameters"
+         ],
+         [
+          "F-05",
+          "出典一覧と URL 疎通確認",
+          "出典",
+          "MainForm.Sources"
+         ],
+         [
+          "F-06",
+          "要確認事項の一覧",
+          "要確認事項",
+          "MainForm.Review、SearchService.CollectCallouts"
+         ],
+         [
+          "F-07",
+          "横断検索",
+          "横断検索",
+          "MainForm.Search、SearchService"
+         ],
+         [
+          "F-08",
+          "最新情報の取得と判定",
+          "最新情報の更新、CLI",
+          "UpdateRunner、LearnFetcher、UpdateComparer、SnapshotStore"
+         ],
+         [
+          "F-09",
+          "報告書の出力",
+          "CLI",
+          "UpdateReport、Cli.Program"
+         ],
+         [
+          "F-10",
+          "定期実行の登録・解除",
+          "最新情報の更新、tools\\*.cmd",
+          "AutoCheckTask、AutoCheckDialog"
+         ],
+         [
+          "F-11",
+          "メール通知",
+          "メール通知の設定、CLI",
+          "MailSettings、MailNotifier、WindowsCredentialStore、MailConsole"
+         ],
+         [
+          "F-12",
+          "CSV 出力",
+          "各タブ",
+          "UiHelper.ExportCsv"
+         ],
+         [
+          "F-13",
+          "画面間ジャンプ",
+          "要確認事項・横断検索・更新",
+          "JumpToSpecSection / JumpToParameter / JumpToSource"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "F-01 成果物フォルダーの検出・読み込み",
+     "break": false,
+     "blocks": [
+      {
+       "ul": [
+        "入力: 起動引数・前回のフォルダー・既定候補 (機能説明書 1.4 の順)。",
+        "処理: ExpectedFiles の 6 ファイルのうち 4 つ以上あるフォルダーを採用。各 HTML を SpecHtmlParser で SpecDocument に変換し、パラメータシートの各区分の最初の表からパラメータ行、出典一覧表の表から出典行を取り出す。技術仕様書のリード文から調査基準日を読み取る。",
+        "出力: SpecWorkspace (技術仕様書・パラメータシート・出典一覧表・全パラメータ・全出典・警告・調査基準日)。読み込んだフォルダーを settings.json に保存。読み込み後に全タブを作り直す。",
+        "例外: 無いファイル・解析失敗は警告として集め、読み込み後にまとめて表示。全体の例外は「読み込みに失敗しました」。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "F-02 集計と成果物一覧",
+     "break": false,
+     "blocks": [
+      {
+       "ul": [
+        "入力: SpecWorkspace、最新の判定結果。",
+        "処理: 章数・パラメータ数・出典数・重要/注意ボックス数・未確認数を数える。成果物フォルダー直下の .docx・.xlsx・index.html を HTML 6 冊とあわせて先頭 2 桁の順に並べる。",
+        "出力: 集計カード、成果物一覧、冒頭方針、説明行 (調査基準日・取得状況)。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "F-03 技術仕様書の表示",
+     "break": false,
+     "blocks": [
+      {
+       "ul": [
+        "入力: 文書の選択、絞り込み語、章ツリーの選択。",
+        "処理: 章の本文ブロックを SpecRenderer がパネルへ描画する。段落・見出し・箇条書きは RTF を組み立てて読み取り専用 RichTextBox に入れ、表はセルごとのラベル、注意喚起は左帯付きのパネルにする。表示幅は実測した内側幅を使い、サイズ変更後 220 ms で描き直す。",
+        "出力: 本文の表示と節見出しへのアンカー (節選択でスクロール)。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "F-04・F-06・F-07 絞り込み・要確認事項・横断検索",
+     "break": false,
+     "blocks": [
+      {
+       "ul": [
+        "入力: 条件 (文書・区分・キーワード・未確認のみ・種別)。",
+        "処理: SearchService.SplitTerms / MatchesAll による AND 判定 (第 7 章)。要確認事項は未確認パラメータと CollectCallouts の結果を合わせる。横断検索は SearchService.Search。",
+        "出力: 一覧と詳細。根拠出典は SourceKeyFor で参照先の出典一覧表を決めて引く。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "F-05 URL 疎通確認",
+     "break": false,
+     "blocks": [
+      {
+       "ul": [
+        "入力: 表示中の出典行。確認ダイアログで OK。",
+        "処理: SemaphoreSlim(4) で同時 4 本。HEAD が成功すれば「200 OK」等、失敗なら GET で再確認。HttpClient のタイムアウト 20 秒、リダイレクト追従・自動解凍あり。",
+        "出力: 状態列 (成功は緑・失敗は赤) と完了メッセージ (到達件数・要確認件数)。結果は保存しない。",
+        "例外: 中止ボタンで OperationCanceledException → 「URL 疎通確認を中止しました」。個々の例外は例外型名を状態に書く。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "F-08 最新情報の取得と判定",
+     "break": false,
+     "blocks": [
+      {
+       "ul": [
+        "入力: 全出典 (69 件)、保存済みの最新スナップショット。",
+        "処理: UpdateRunner が LearnFetcher.FetchAsync を同時 4 本 (CLI は --parallel) で実行し、SnapshotSet を作って保存してから UpdateComparer で前回分と比較する。",
+        "出力: UpdateFinding の一覧 (状態・要約・見出しの増減・影響パラメータ)、保存先 latest.json のパス。",
+        "例外: 個々のページの HTTP エラー・タイムアウト・例外は PageSnapshot.Error に記録して「取得失敗」。全体の中止は画面では「最新情報の取得を中止しました」。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "F-09 報告書の出力",
+     "break": false,
+     "blocks": [
+      {
+       "ul": [
+        "入力: UpdateRunResult。",
+        "処理: テキスト版 (要確認だけ。影響パラメータ番号は 12 件まで＋「ほか」) と HTML 版 (要確認の表＋全出典の表) を作る。",
+        "出力: report-時刻.html (UTF-8 BOM なし)、report-時刻.txt (BOM 付き)、latest-report.html、check.log への追記 (読み直して書き直す方式)。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "F-10 定期実行の登録・解除",
+     "break": false,
+     "blocks": [
+      {
+       "ul": [
+        "入力: 頻度・曜日・時刻・報告書を開くか。",
+        "処理: d365speccheck.exe を「出力先 cli\\」「出力先直下」「ソースツリーの src\\D365SpecViewer.Cli\\bin\\Release|Debug\\net10.0」の順で探し、schtasks /Create /F /TN \"D365SpecViewer 更新チェック\" /TR \"<exe> --quiet [--folder <パス>] [--open]\" /SC DAILY | WEEKLY /D <曜日> | MONTHLY /D 1 /ST HH:mm を実行。登録有無は schtasks /Query の終了コードで判定 (出力は cp932 のため読まない)。待ち時間は最大 20 秒。",
+        "出力: 登録結果のメッセージ、settings.json の AutoCheckSchedule。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "F-11 メール通知",
+     "break": false,
+     "blocks": [
+      {
+       "ul": [
+        "入力: mail.json の設定、資格情報マネージャーのパスワード、UpdateRunResult。",
+        "処理: ShouldSend (送らない / 毎回 / 要確認があるとき) を満たせば SmtpClient で送信。件名「{接頭辞} 要確認 N 件 (取得失敗 N 件)　Dynamics 365 出典の更新チェック (yyyy-MM-dd HH:mm)」、本文はテキスト版報告書＋保存先、HTML 報告書を添付 (設定時)。タイムアウト 60 秒。",
+        "例外: SmtpException は「SMTP エラー: 状態 内容」、その他は「送信に失敗しました」。送信に失敗しても更新チェックの終了コードは変わらない (エラー出力と check.log に記録)。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "F-12 CSV 出力",
+     "break": false,
+     "blocks": [
+      {
+       "p": "第 5 章「CSV 出力」のとおり。"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "画面仕様",
+   "sections": [
+    {
+     "title": "画面一覧",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "画面 ID",
+         "画面",
+         "クラス / ファイル",
+         "役割"
+        ],
+        "widths": [
+         "17mm",
+         "38mm",
+         "60mm",
+         "65mm"
+        ],
+        "rows": [
+         [
+          "S-00",
+          "メイン画面",
+          "MainForm.cs",
+          "メニュー・タブ・ステータスバー、読み込み処理"
+         ],
+         [
+          "S-01",
+          "ホーム",
+          "MainForm.Home.cs",
+          "集計カード・成果物一覧・冒頭方針"
+         ],
+         [
+          "S-02",
+          "技術仕様書",
+          "MainForm.Spec.cs",
+          "章ツリー・本文描画"
+         ],
+         [
+          "S-03",
+          "パラメータ",
+          "MainForm.Parameters.cs",
+          "一覧・詳細・根拠出典"
+         ],
+         [
+          "S-04",
+          "出典",
+          "MainForm.Sources.cs",
+          "一覧・詳細・URL 疎通確認"
+         ],
+         [
+          "S-05",
+          "要確認事項",
+          "MainForm.Review.cs",
+          "未確認・注意喚起の一覧"
+         ],
+         [
+          "S-06",
+          "横断検索",
+          "MainForm.Search.cs",
+          "検索と結果表示"
+         ],
+         [
+          "S-07",
+          "最新情報の更新",
+          "MainForm.Updates.cs",
+          "取得・判定結果・定期実行・メール"
+         ],
+         [
+          "S-08",
+          "自動チェックの登録",
+          "AutoCheckDialog.cs (460×240 固定)",
+          "頻度・曜日・時刻の入力"
+         ],
+         [
+          "S-09",
+          "メール通知の設定",
+          "MailSettingsDialog.cs (560×430 固定)",
+          "SMTP 設定の入力・テスト送信"
+         ],
+         [
+          "共通",
+          "描画部品",
+          "Rendering/SpecRenderer.cs・RtfBuilder.cs・SpecColors.cs、UiHelper.cs",
+          "本文描画・RTF 生成・配色・一覧と CSV の共通処理"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "画面遷移",
+     "break": false,
+     "blocks": [
+      {
+       "p": "機能説明書 2.2 の表のとおり。タブ間の移動は JumpToSpecSection (文書キーと section id)、JumpToParameter (文書キーと No. で一致)、JumpToSource (文書キーと番号で一致) が行う。移動時は移動先の絞り込み条件を解除してから該当行を選ぶ。"
+      }
+     ]
+    },
+    {
+     "title": "入力項目の検証規則",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "画面",
+         "項目",
+         "規則"
+        ],
+        "widths": [
+         "40mm",
+         "45mm",
+         "95mm"
+        ],
+        "rows": [
+         [
+          "フォルダー選択",
+          "フォルダー",
+          "ExpectedFiles のうち 4 ファイル以上が存在すること"
+         ],
+         [
+          "各タブ",
+          "キーワード",
+          "制限なし。NFKC 正規化と小文字化のうえ空白 (半角・全角・タブ) で分割、重複語は除く"
+         ],
+         [
+          "自動チェックの登録",
+          "頻度 / 曜日 / 時刻",
+          "選択式。曜日は毎週のときだけ有効。時刻は時・分のみ使用"
+         ],
+         [
+          "メール通知の設定",
+          "ポート",
+          "1〜65535 (NumericUpDown)"
+         ],
+         [
+          "メール通知の設定",
+          "有効化時の必須",
+          "サーバー・差出人・宛先 1 件以上 (IsComplete)。満たさないと保存・テスト送信しない"
+         ],
+         [
+          "メール通知の設定",
+          "宛先",
+          "カンマ・セミコロン区切り。前後の空白を除き空要素は捨てる"
+         ],
+         [
+          "メール通知の設定",
+          "パスワード",
+          "空なら変更しない。入力時のみ資格情報マネージャーへ保存"
+         ],
+         [
+          "CLI",
+          "--parallel / --timeout",
+          "1〜16 / 1〜180 分に丸める。数値でなければ既定値"
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "データ仕様",
+   "sections": [
+    {
+     "title": "データベース",
+     "break": false,
+     "blocks": [
+      {
+       "p": "データベースは使わない。データの入力源は成果物 HTML (読み取り専用) で、アプリが書くのは設定・スナップショット・報告書・CSV の各ファイルだけである。"
+      }
+     ]
+    },
+    {
+     "title": "入力ファイル (成果物 HTML)",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "キー",
+         "ファイル名",
+         "種別",
+         "出典の参照先"
+        ],
+        "widths": [
+         "15mm",
+         "70mm",
+         "55mm",
+         "40mm"
+        ],
+        "rows": [
+         [
+          "01",
+          "01_d365_technical_spec.html",
+          "技術仕様書 (本編)",
+          "03"
+         ],
+         [
+          "02",
+          "02_d365_parameter_sheet.html",
+          "パラメータシート (本編)",
+          "03"
+         ],
+         [
+          "03",
+          "03_d365_sources.html",
+          "出典一覧表 (本編)",
+          "-"
+         ],
+         [
+          "04",
+          "04_pp_technical_spec.html",
+          "技術仕様書 (PP観点編)",
+          "06"
+         ],
+         [
+          "05",
+          "05_pp_parameter_sheet.html",
+          "パラメータシート (PP観点編)",
+          "06"
+         ],
+         [
+          "06",
+          "06_pp_sources.html",
+          "出典一覧表 (PP観点編)",
+          "-"
+         ]
+        ]
+       }
+      },
+      {
+       "h3": "解析規則 (SpecHtmlParser)"
+      },
+      {
+       "ul": [
+        "header 内の h1 = 文書名、p = 副題。nav・ツールバー・footer の中は読まない。",
+        "section (id) ＋ h2 = 章 (区分)。「第N章　名称」から章番号と短い名前を分ける。h3・h4 = 見出しブロック、p = 段落、ul/ol/li = 箇条書き (入れ子はレベル)、table/tr/td/th = 表 (colspan・style の width % を保持)。",
+        "div の class に note / warn / danger を含むものは注意喚起 (danger → 重要、warn → 注意、それ以外 → 補足)。本文前の note はリード文。",
+        "strong/b = 太字、code = 等幅、sup = 上付き、span.unconfirmed = 赤字 (未確認)、a = リンク (href を保持)、br = 改行。",
+        "パラメータの区分見出しは「A. 名称 (N項目)」の形。セルは class (no / item / val / note / src) で、無ければ列位置 0〜4 で取る。出典セルの数字をすべて拾って出典番号とする。行のどこかに赤字があれば未確認。",
+        "出典表は class (no / ttl / url / chk / ch) または列位置 0〜4。No. が数値でない行は捨てる。URL はリンクの href を優先する。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "内部モデル (Core/Model.cs)",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "クラス",
+         "主な項目",
+         "説明"
+        ],
+        "widths": [
+         "32mm",
+         "93mm",
+         "55mm"
+        ],
+        "rows": [
+         [
+          "SpecWorkspace",
+          "RootPath, TechnicalSpecs, ParameterSheets, SourceLists, Parameters, Sources, Warnings, BaselineDate",
+          "読み込んだ成果物一式"
+         ],
+         [
+          "SpecDocument",
+          "Key, Title, Subtitle, Kind, FilePath, Sections, Lead",
+          "1 冊の文書"
+         ],
+         [
+          "SpecSection",
+          "Id, Title, Blocks, ChapterNumber, ShortTitle",
+          "章・区分"
+         ],
+         [
+          "SpecBlock 派生",
+          "HeadingBlock(Level, Runs) / ParagraphBlock / ListBlock(Ordered, Items) / TableBlock(Rows) / CalloutBlock(Kind, Blocks)",
+          "本文ブロック"
+         ],
+         [
+          "TableCellModel",
+          "Runs, IsHeader, ColSpan, WidthPercent, CssClass",
+          "表のセル"
+         ],
+         [
+          "SpecRun",
+          "Text, Bold, Code, Red, Sup, Href",
+          "書式付き文字列"
+         ],
+         [
+          "ParameterItem",
+          "DocumentKey, DocumentTitle, GroupId, GroupName, No, Item, Value, Note, SourceRefs, IsUnconfirmed, SourceNumbers",
+          "パラメータ 1 行"
+         ],
+         [
+          "SourceItem",
+          "DocumentKey, DocumentTitle, No, Title, Url, Checked, Reference",
+          "出典 1 行"
+         ],
+         [
+          "SearchHit",
+          "Kind, DocumentKey, DocumentTitle, Location, Title, Snippet, SectionId, Parameter, Source",
+          "検索結果 1 件"
+         ],
+         [
+          "UpdateFinding",
+          "Current, Previous, Source, NewerThanBaseline, ContentChanged, AddedHeadings, RemovedHeadings, AffectedParameters, Summary, Status",
+          "更新判定 1 件"
+         ],
+         [
+          "UpdateRunResult",
+          "Current, Previous, Findings, SavedPath, ReviewCount, FailedCount",
+          "1 回の更新チェックの結果"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "スナップショット JSON (SnapshotSet / PageSnapshot)",
+     "break": false,
+     "blocks": [
+      {
+       "p": "保存先は %APPDATA%\\D365SpecViewer\\learn-snapshots。1 回の取得で latest.json と history\\snapshot-yyyyMMdd-HHmmss.json の 2 本を書く。インデント付き・日本語はそのまま (UnsafeRelaxedJsonEscaping)・null の項目は書かない。読み出しは履歴の最新を優先し、無ければ latest.json。壊れたファイルは無いものとして扱う。"
+      },
+      {
+       "table": {
+        "head": [
+         "項目",
+         "型",
+         "説明"
+        ],
+        "widths": [
+         "40mm",
+         "30mm",
+         "110mm"
+        ],
+        "rows": [
+         [
+          "SchemaVersion",
+          "int",
+          "形式の版 (1)"
+         ],
+         [
+          "ExtractorVersion",
+          "int",
+          "本文の取り出し方の版 (現在 3)。既定値を持たせず、項目が無い古いファイルは版違いとして扱う"
+         ],
+         [
+          "FetchedAt",
+          "日時",
+          "取得日時"
+         ],
+         [
+          "SpecFolder",
+          "文字列",
+          "取得元の成果物フォルダー"
+         ],
+         [
+          "BaselineDate",
+          "日時 (null 可)",
+          "調査基準日"
+         ],
+         [
+          "Pages[]",
+          "PageSnapshot",
+          "出典ごとの状態 (下表)"
+         ]
+        ]
+       }
+      },
+      {
+       "table": {
+        "head": [
+         "PageSnapshot の項目",
+         "型",
+         "説明"
+        ],
+        "widths": [
+         "55mm",
+         "35mm",
+         "90mm"
+        ],
+        "rows": [
+         [
+          "DocumentKey / No",
+          "文字列 / int",
+          "出典の所属 (03 / 06) と番号"
+         ],
+         [
+          "SourceTitle / Url / FinalUrl",
+          "文字列",
+          "出典一覧表のページ名・URL、リダイレクト後の URL"
+         ],
+         [
+          "HttpStatus / ContentType / ContentLength",
+          "int / 文字列 / long",
+          "HTTP の状態・種類・長さ"
+         ],
+         [
+          "PageTitle / Description / MsService / MsTopic",
+          "文字列",
+          "<title> と meta (description・ms.service・ms.topic)"
+         ],
+         [
+          "MsDate / UpdatedAt / LastModified",
+          "日時 (null 可)",
+          "meta ms.date・updated_at、HTTP Last-Modified"
+         ],
+         [
+          "GitUrl",
+          "文字列",
+          "meta original_content_git_url"
+         ],
+         [
+          "Headings[]",
+          "文字列",
+          "本文の h1〜h3 (「# 見出し」形式)"
+         ],
+         [
+          "TextLength / TextHash / Excerpt",
+          "int / 文字列 / 文字列",
+          "本文の文字数、SHA-256 の先頭 16 バイト (16 進)、冒頭 400 字"
+         ],
+         [
+          "Error",
+          "文字列",
+          "失敗理由 (空なら成功)"
+         ],
+         [
+          "FetchedAt",
+          "日時",
+          "取得日時"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "設定ファイル",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "ファイル",
+         "項目",
+         "説明 (既定値)"
+        ],
+        "widths": [
+         "35mm",
+         "50mm",
+         "95mm"
+        ],
+        "rows": [
+         [
+          "settings.json",
+          "LastFolder",
+          "最後に読み込んだ成果物フォルダー"
+         ],
+         [
+          "settings.json",
+          "AutoCheckSchedule",
+          "自動チェックの予定の説明 (未登録なら null)"
+         ],
+         [
+          "mail.json",
+          "Enabled",
+          "通知を使うか (false)"
+         ],
+         [
+          "mail.json",
+          "Host / Port / UseStartTls",
+          "SMTP サーバー (空) / 587 / true"
+         ],
+         [
+          "mail.json",
+          "UserName / From / To[]",
+          "認証ユーザー名 (空なら認証なし) / 差出人 / 宛先"
+         ],
+         [
+          "mail.json",
+          "SubjectPrefix",
+          "件名の先頭 ([D365仕様])"
+         ],
+         [
+          "mail.json",
+          "Trigger",
+          "OnFindings / Always / Never (OnFindings、文字列で保存)"
+         ],
+         [
+          "mail.json",
+          "AttachReport",
+          "HTML 報告書を添付するか (true)"
+         ]
+        ]
+       }
+      },
+      {
+       "p": "どちらも %APPDATA%\\D365SpecViewer にある。mail.json は既存ファイルを消してから書く (タスクスケジューラ起動時に上書きが効かない環境への対策)。パスワードは書かない。"
+      }
+     ]
+    },
+    {
+     "title": "CSV 出力",
+     "break": false,
+     "blocks": [
+      {
+       "p": "各タブの［CSV 出力］は、表示中の一覧の可視列を見出し行付きで出力する。全セルをダブルクオートで囲み、内部の \" は \"\" に、改行は空白に置き換える。文字コードは BOM 付き UTF-8。既定のファイル名は d365_parameters.csv / d365_sources.csv / d365_review.csv / d365_search.csv / d365_updates.csv。"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "外部インターフェース",
+   "sections": [
+    {
+     "title": "外部サイト",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "相手",
+         "方式",
+         "用途"
+        ],
+        "widths": [
+         "45mm",
+         "45mm",
+         "90mm"
+        ],
+        "rows": [
+         [
+          "出典の URL (Microsoft Learn ほか)",
+          "HTTPS GET (更新チェック)",
+          "ページのメタ情報・本文の取得。UA「… D365SpecViewer/1.0」、Accept-Language en-US/ja、タイムアウト 40 秒、リダイレクト追従・自動解凍"
+         ],
+         [
+          "出典の URL",
+          "HTTPS HEAD → GET (疎通確認)",
+          "到達可否の確認。タイムアウト 20 秒"
+         ],
+         [
+          "SMTP サーバー",
+          "SMTP (STARTTLS 任意)",
+          "要確認の通知・テスト送信。465 の暗黙 SSL は非対応"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "OS との連携",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "相手",
+         "内容"
+        ],
+        "widths": [
+         "50mm",
+         "130mm"
+        ],
+        "rows": [
+         [
+          "タスクスケジューラ (schtasks.exe)",
+          "/Create /F・/Query・/Delete。タスク名「D365SpecViewer 更新チェック」。実行はサインイン中・一般権限"
+         ],
+         [
+          "資格情報マネージャー (advapi32)",
+          "汎用資格情報 D365SpecViewer/SMTP を CRED_PERSIST_LOCAL_MACHINE で保存。秘密は UTF-8 バイト列"
+         ],
+         [
+          "シェル (ShellExecute)",
+          "ファイル・フォルダー・URL を既定のアプリで開く"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "コマンドライン",
+     "break": false,
+     "blocks": [
+      {
+       "p": "App: 第 1 引数 = 成果物フォルダー (省略可)。CLI: 機能説明書第 10 章のオプションのとおり。終了コード 0 = 要確認なし、1 = 要確認あり、2 = エラー (フォルダーが無い・出典が読めない・例外)。"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "処理仕様",
+   "sections": [
+    {
+     "title": "検索 (SearchService)",
+     "break": false,
+     "blocks": [
+      {
+       "ul": [
+        "正規化: Unicode NFKC ＋ InvariantCulture の小文字化。",
+        "判定: 全検索語を含むか (AND、序数比較)。",
+        "横断検索の順序: パラメータ → 技術仕様書の各ブロック → 出典。種別ごとに最大 500 件。画面では種別・文書キー順に並べ替える。",
+        "抜粋: 最初に現れる検索語の位置から前後 60 文字。見つからなければ先頭 120 文字。",
+        "注意喚起の収集: 技術仕様書の全章を走査し、注意喚起ボックスの中の入れ子も含めて種別で絞る。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "本文の取り出し (LearnFetcher)",
+     "break": false,
+     "blocks": [
+      {
+       "ul": [
+        "script・style・nav・header・footer・aside・form・button・select・svg・noscript・template の中は捨てる。",
+        "hidden 属性・aria-hidden=true の要素、明示列挙した枠の id (ms--content-header、action-panel、article-header、user-feedback、ms--in-this-article など 18 個)、role (dialog・alert・navigation・banner・contentinfo・search)、class (popover-content・visually-hidden) は捨てる。ms-- で始まる id の一括除外はしない (ハブページの本文 ms--hub-page-content を守るため)。",
+        "<main> の中の文字を本文とし、無ければ body 全体。空白を詰めてから SHA-256 を取る。",
+        "HTML 以外 (PDF など) は本文を取らずヘッダーだけ記録する。",
+        "取り出し方を変えたら ExtractorVersion を上げる (現在 3)。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "更新判定 (UpdateComparer)",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "順位",
+         "状態",
+         "条件"
+        ],
+        "widths": [
+         "15mm",
+         "40mm",
+         "125mm"
+        ],
+        "rows": [
+         [
+          "1",
+          "取得失敗",
+          "Error がある、または HTTP 2xx 以外"
+         ],
+         [
+          "2",
+          "本文が変化",
+          "前回分があり、前回・今回とも成功でハッシュが空でなく、ハッシュが異なる"
+         ],
+         [
+          "3",
+          "基準日より新しい",
+          "公開更新日 (ms.date・updated_at・Last-Modified の最大) の UTC 日付 > 調査基準日"
+         ],
+         [
+          "4",
+          "初回取得",
+          "前回分が無い (前回の ExtractorVersion が違う場合も前回なしとして扱う)"
+         ],
+         [
+          "5",
+          "変化なし",
+          "上記以外"
+         ]
+        ]
+       }
+      },
+      {
+       "ul": [
+        "要確認 (NeedsReview) = 取得失敗・本文が変化・基準日より新しい。",
+        "見出しの増減は前回・今回の見出し集合の差。",
+        "影響パラメータは、出典の参照先キー (SourceKeyFor) が一致し、出典番号を含むパラメータ。",
+        "起動時の再現: 履歴の最新 (無ければ latest.json) を今回、履歴の 2 番目を前回として比較する。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "調査基準日の抽出",
+     "break": false,
+     "blocks": [
+      {
+       "p": "技術仕様書のリード文のプレーンテキストから「yyyy 年 M 月 d 日」を探し、2000〜2100 年・妥当な月日である最初のものを UTC 0 時の日付とする。"
+      }
+     ]
+    },
+    {
+     "title": "ファイル書き込みの方針",
+     "break": false,
+     "blocks": [
+      {
+       "p": "タスクスケジューラから起動したプロセスで既存ファイルの上書き・削除が無言で効かない環境があったため、報告書とスナップショットは毎回時刻付きの新しいファイルに書き、読む側が最新を選ぶ。latest.json・latest-report.html も書くが比較の基準にはしない。check.log は読み直して全体を書き直す。"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "非機能",
+   "sections": [
+    {
+     "title": "性能",
+     "break": false,
+     "blocks": [
+      {
+       "ul": [
+        "読み込みは起動時と F5 のときだけ。HTML 6 冊を自作トークナイザーで 1 回走査する。",
+        "取得は同時 4 本 (CLI は 1〜16)。CLI 全体のタイムアウト既定 20 分。",
+        "横断検索は種別ごと最大 500 件に抑える。本文の再描画はサイズ変更後 220 ms 待ってから行う。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "セキュリティ",
+     "break": false,
+     "blocks": [
+      {
+       "ul": [
+        "利用者認証はない (ローカル PC の一般ユーザーで動く)。管理者権限は不要。",
+        "SMTP のパスワードは設定ファイルに書かず、資格情報マネージャーに保存する。画面・コンソールとも伏字入力。",
+        "成果物 HTML は読み取り専用で開き、書き換えない。",
+        "インターネット接続は、確認ダイアログで同意した取得・疎通確認、CLI の実行、メール送信のときだけ。",
+        "HTML 報告書の外部リンクは target=\"_blank\" rel=\"noopener\"。報告書に出す文字列は HTML エスケープする。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "ログ・エラー処理",
+     "break": false,
+     "blocks": [
+      {
+       "ul": [
+        "App: 未処理例外 (ThreadException・UnhandledException) は内容をメッセージボックスで表示する。設定ファイルの読み書き失敗は無視して既定値で続ける。",
+        "CLI: 1 行要約・メール通知の結果・例外を reports\\check.log に記録。警告とエラーは標準エラーに出す。ログが書けなくても結果には影響させない。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "可用性",
+     "break": false,
+     "blocks": [
+      {
+       "p": "単独で動くデスクトップアプリである。取得途中で中止しても画面は使い続けられる。スナップショットが壊れていても無視して動く。"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "設定",
+   "sections": [
+    {
+     "title": "設定項目",
+     "break": false,
+     "blocks": [
+      {
+       "p": "設定ファイルの項目は第 5 章「設定ファイル」のとおり。接続文字列はない。その他の固定値は次のとおり。"
+      },
+      {
+       "table": {
+        "head": [
+         "項目",
+         "値",
+         "場所"
+        ],
+        "widths": [
+         "55mm",
+         "55mm",
+         "70mm"
+        ],
+        "rows": [
+         [
+          "取得の同時数 (画面)",
+          "4",
+          "MainForm.Updates / UpdateRunner"
+         ],
+         [
+          "取得タイムアウト",
+          "40 秒 / 件",
+          "LearnFetcher.CreateClient"
+         ],
+         [
+          "疎通確認タイムアウト",
+          "20 秒 / 件、同時 4",
+          "MainForm.Sources"
+         ],
+         [
+          "本文の取り出し方の版",
+          "3",
+          "LearnFetcher.ExtractorVersion"
+         ],
+         [
+          "SMTP タイムアウト",
+          "60 秒",
+          "MailNotifier"
+         ],
+         [
+          "タスク名",
+          "D365SpecViewer 更新チェック",
+          "AutoCheckTask.TaskName"
+         ],
+         [
+          "資格情報名",
+          "D365SpecViewer/SMTP",
+          "WindowsCredentialStore.SmtpTarget"
+         ],
+         [
+          "環境変数 (テスト用)",
+          "D365_SPEC_FOLDER",
+          "テストの成果物フォルダー指定"
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "ビルド・配置・運用",
+   "sections": [
+    {
+     "title": "ビルド",
+     "break": false,
+     "blocks": [
+      {
+       "code": "dotnet build D365SpecViewer.slnx -c Release\ndotnet run --project src\\D365SpecViewer.App"
+      },
+      {
+       "p": "App の出力先 (bin\\<構成>\\net10.0-windows) に cli\\d365speccheck.exe が複製される。インストーラーはない。"
+      }
+     ]
+    },
+    {
+     "title": "起動・配置",
+     "break": false,
+     "blocks": [
+      {
+       "ul": [
+        "start-viewer.cmd (Release → Debug の順に EXE を探し、無ければ Debug ビルドして起動)。",
+        "デスクトップのショートカットは Release の EXE を直接指す。",
+        ".cmd ファイルは UTF-8 (BOM なし)・CRLF で書く (この実機は ACP=65001)。schtasks /TR は 261 文字までのため長いコマンドは .cmd に包む。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "運用",
+     "break": false,
+     "blocks": [
+      {
+       "ul": [
+        "定期実行: 画面の［自動チェックを登録...］または tools\\register-auto-check.cmd。結果はタスクの「前回の実行結果」(終了コード) と reports の報告書で確認する。",
+        "要確認が出たら、該当出典を読み直して成果物を改訂し、技術仕様書冒頭の調査基準日も更新する。成果物を改訂したらテストの期待値 (章・表・パラメータ・注意喚起・未確認の件数) も更新する。",
+        "バックアップ: 成果物は別フォルダーで管理する。%APPDATA%\\D365SpecViewer 配下は削除しても再作成される (履歴が消えると比較の基準が無くなり次回は初回取得になる)。"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "テスト",
+   "sections": [
+    {
+     "title": "テストの種類と件数",
+     "break": false,
+     "blocks": [
+      {
+       "p": "tests\\D365SpecViewer.Tests (xUnit) に 61 件の [Fact] がある。実行は dotnet test D365SpecViewer.slnx。成果物フォルダーは環境変数 D365_SPEC_FOLDER でも指定できる。"
+      },
+      {
+       "table": {
+        "head": [
+         "ファイル",
+         "件数",
+         "内容"
+        ],
+        "widths": [
+         "45mm",
+         "14mm",
+         "121mm"
+        ],
+        "rows": [
+         [
+          "SpecParserTests.cs",
+          "20",
+          "実物の HTML: 章 24/18、表の数、パラメータ 447/301、区分の宣言件数、出典 41/28 の連番、出典番号の実在、未確認 5、注意喚起 20/19、表・太字・colspan・入れ子の箇条書き・リード文・ナビ混入なし"
+         ],
+         [
+          "UpdateFeatureTests.cs",
+          "17",
+          "Learn 模擬 HTML: メタ情報、本文抽出 (枠・ハブページ)、ハッシュ、版違い、日付解釈、スナップショット保存・読み直し・破損、各判定、並び順、影響パラメータ、調査基準日"
+         ],
+         [
+          "MailNotifierTests.cs",
+          "9",
+          "送信条件、件名・本文、設定の保存 (パスワードを書かない)、壊れた設定、localhost の簡易 SMTP サーバーへの実送信、送信失敗の理由"
+         ],
+         [
+          "SearchServiceTests.cs",
+          "9",
+          "全角・大小文字の吸収、AND、空キーワード、3 種別、対象の絞り込み、抜粋位置"
+         ],
+         [
+          "UpdateReportTests.cs",
+          "6",
+          "要約行、テキスト・HTML 報告書の内容、外部リンクの属性、件数集計"
+         ]
+        ]
+       }
+      },
+      {
+       "p": "更新機能とメール通知のテストはネットワークを使わない。画面 (WinForms) の自動テストはない。"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "制約事項・既知の課題",
+   "sections": [
+    {
+     "title": "制約事項",
+     "break": false,
+     "blocks": [
+      {
+       "ul": [
+        "読み取り専用。成果物の編集・書き戻しはしない。",
+        "成果物の HTML 構造 (クラス名・見出しの書式) が変わると正しく読めない。ファイル名は 01〜06 の固定名。",
+        "SMTP は STARTTLS (587 など) のみ。465 の暗黙 SSL は非対応。2 段階認証のアカウントではアプリパスワードが要る。",
+        "プロキシ認証が必要なネットワークは考慮していない。",
+        "タスクスケジューラの予定の説明は settings.json に保存したもので、タスクスケジューラ側で直接変えた予定は反映されない。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "既知の課題",
+     "break": false,
+     "blocks": [
+      {
+       "ul": [
+        "パラメータタブと横断検索タブの説明文に「728 項目」と固定の数が書かれているが、実際の件数は 748 (成果物の改訂で増えた)。件数表示 (N / 全 N 項目) は実数を表示する。",
+        "タスクスケジューラ起動時に latest.json・latest-report.html が更新されないことがある (読む側は時刻付きファイルを優先するため実害はない)。",
+        "画面の自動テストがない。"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "付録",
+   "appendix": true,
+   "sections": [
+    {
+     "title": "ソースファイル一覧",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "ファイル",
+         "役割"
+        ],
+        "widths": [
+         "80mm",
+         "100mm"
+        ],
+        "rows": [
+         [
+          "App/Program.cs",
+          "エントリーポイント。高 DPI 設定、未処理例外の表示"
+         ],
+         [
+          "App/MainForm.cs",
+          "メイン画面・メニュー・読み込み・共通ヘッダー"
+         ],
+         [
+          "App/MainForm.Home.cs・Spec・Parameters・Sources・Review・Search・Updates.cs",
+          "各タブ"
+         ],
+         [
+          "App/AutoCheckDialog.cs・AutoCheckTask.cs",
+          "自動チェックの登録ダイアログと schtasks 操作"
+         ],
+         [
+          "App/MailSettingsDialog.cs",
+          "メール通知の設定ダイアログ"
+         ],
+         [
+          "App/AppSettings.cs",
+          "settings.json の読み書き"
+         ],
+         [
+          "App/UiHelper.cs",
+          "一覧・ラベル・ボタン生成、外部起動、CSV 出力、分割位置"
+         ],
+         [
+          "App/Rendering/SpecRenderer.cs・RtfBuilder.cs・SpecColors.cs",
+          "本文の描画、RTF 生成、配色"
+         ],
+         [
+          "Cli/Program.cs",
+          "d365speccheck 本体 (引数解析・実行・報告書・ログ・メール)"
+         ],
+         [
+          "Cli/MailConsole.cs",
+          "対話式のメール設定・パスワード登録・テスト送信"
+         ],
+         [
+          "Core/HtmlTokenizer.cs",
+          "HTML トークナイザー"
+         ],
+         [
+          "Core/SpecHtmlParser.cs",
+          "成果物 HTML → モデル"
+         ],
+         [
+          "Core/SpecWorkspaceLoader.cs",
+          "フォルダー検出・読み込み・パラメータと出典の抽出・調査基準日"
+         ],
+         [
+          "Core/Model.cs",
+          "モデル定義"
+         ],
+         [
+          "Core/SearchService.cs",
+          "検索・抜粋・注意喚起の収集"
+         ],
+         [
+          "Core/LearnFetcher.cs",
+          "出典ページの取得と本文抽出"
+         ],
+         [
+          "Core/SnapshotStore.cs",
+          "スナップショットの保存・読み出し"
+         ],
+         [
+          "Core/UpdateComparer.cs・UpdateRunner.cs",
+          "更新判定、取得→保存→比較の一連処理"
+         ],
+         [
+          "Core/UpdateReport.cs",
+          "テキスト・HTML 報告書"
+         ],
+         [
+          "Core/MailNotifier.cs",
+          "メール設定と送信"
+         ],
+         [
+          "Core/WindowsCredentialStore.cs",
+          "資格情報マネージャー (P/Invoke)"
+         ],
+         [
+          "tools/*.cmd",
+          "タスク登録・解除・パスワード登録・即時実行"
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
